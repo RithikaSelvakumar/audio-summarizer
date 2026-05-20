@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Transcription & Summarization</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo-section">
+                <h1>Automatic Speech Recognition</h1>
+                <p>speech analysis and transcription platform</p>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="upload">Upload Audio</button>
+            <button class="tab-btn" data-tab="record">Live Recording</button>
+        </div>
+
+        <!-- Upload Section -->
+        <div id="uploadTab" class="tab-content active">
+            <div class="upload-section">
+            <form id="uploadForm" class="upload-form">
+                <div class="file-input-wrapper">
+                    <input type="file" id="audioFile" name="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.wma,.aac" required>
+                    <label for="audioFile" class="file-label">
+                        <span class="upload-text">Choose Audio File</span>
+                        <span class="supported-formats">Supported: MP3, WAV, M4A, FLAC, OGG, WMA, AAC</span>
+                    </label>
+                    <div id="selectedFileName" class="selected-file hidden">
+                        <span class="file-icon">✓</span>
+                        <span id="fileName"></span>
+                    </div>
+                </div>
+                <button type="submit" class="btn-submit">Process Audio</button>
+            </form>
+
+            <div id="loadingSpinner" class="loading-hidden">
+                <div class="spinner"></div>
+                <div class="progress-steps">
+                    <div class="step active" id="step-transcribe">
+                        <span class="step-dot">1</span>
+                        <span class="step-text">Transcribing audio...</span>
+                    </div>
+                    <div class="step" id="step-summarize">
+                        <span class="step-dot">2</span>
+                        <span class="step-text">Generating summary...</span>
+                    </div>
+                </div>
+                <p class="loading-note">This may take a moment depending on file length</p>
+            </div>
+        </div>
+        </div>
+
+        <!-- Record Section -->
+        <div id="recordTab" class="tab-content">
+            <div class="record-section">
+                <div class="mic-container">
+                    <div id="recordingStatus" class="recording-status hidden">
+                        <div class="recording-dot"></div>
+                        <span id="recordingTime">00:00</span>
+                    </div>
+                </div>
+
+                <div class="button-group">
+                    <button id="recordBtn" class="btn-record">Start Recording</button>
+                    <button id="stopBtn" class="btn-stop hidden">Stop Recording</button>
+                </div>
+
+                <div id="recordingError" class="error-alert hidden"></div>
+
+                <div id="recordingSpinner" class="loading-hidden">
+                    <div class="spinner"></div>
+                    <div class="progress-steps">
+                        <div class="step active" id="record-step-transcribe">
+                            <span class="step-dot">1</span>
+                            <span class="step-text">Transcribing audio...</span>
+                        </div>
+                        <div class="step" id="record-step-summarize">
+                            <span class="step-dot">2</span>
+                            <span class="step-text">Generating summary...</span>
+                        </div>
+                    </div>
+                    <p class="loading-note">This may take a moment</p>
+                </div>
+            </div>
+        </div>
+
+
+        <div id="errorAlert" class="error-alert hidden"></div>
+
+        <div id="resultsSection" class="results-section hidden">
+            <div class="file-info-banner">
+                <span>Analysis Results:</span>
+                <strong id="resultFileName"></strong>
+            </div>
+
+            <div class="result-card">
+                <h2>Transcription</h2>
+                <div id="transcriptionResult" class="result-content"></div>
+            </div>
+
+            <div class="result-card">
+                <div class="card-header">
+                    <h2>Summary</h2>
+                    <button class="btn-read-aloud" id="readAloudBtn" onclick="readSummaryAloud()" title="Read summary aloud">🔊</button>
+                </div>
+                <div id="summaryResult" class="result-content"></div>
+            </div>
+
+            <div class="analytics-section">
+                <h2>Speech Analytics</h2>
+                
+                <div class="analytics-grid">
+                    <!-- Confidence -->
+                    <div class="analytic-card">
+                        <div class="metric-header">
+                            <span class="metric-title">Confidence Level</span>
+                        </div>
+                        <div class="metric-value">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="confidence-fill"></div>
+                            </div>
+                            <div class="metric-number"><span id="confidence-score">0</span>%</div>
+                        </div>
+                        <p class="metric-insight" id="confidence-insight"></p>
+                    </div>
+
+                    <!-- Emotional Tone -->
+                    <div class="analytic-card">
+                        <div class="metric-header">
+                            <span class="metric-title">Emotional Tone</span>
+                        </div>
+                        <div class="metric-value">
+                            <div class="emotion-label" id="emotion-label"></div>
+                            <div class="emotion-intensity">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="emotion-fill"></div>
+                                </div>
+                                <span id="emotion-intensity">0</span>%
+                            </div>
+                        </div>
+                        <p class="metric-insight" id="emotion-insight"></p>
+                    </div>
+
+                    <!-- Vocabulary -->
+                    <div class="analytic-card">
+                        <div class="metric-header">
+                            <span class="metric-title">Vocabulary Diversity</span>
+                        </div>
+                        <div class="metric-value">
+                            <div class="vocab-stats">
+                                <div class="vocab-stat">
+                                    <span class="vocab-label">Unique Words</span>
+                                    <span class="vocab-number" id="unique-words">0</span>
+                                </div>
+                                <div class="vocab-stat">
+                                    <span class="vocab-label">Diversity</span>
+                                    <span class="vocab-number" id="vocab-diversity">0</span>%
+                                </div>
+                            </div>
+                        </div>
+                        <p class="metric-insight" id="vocab-insight"></p>
+                    </div>
+
+                    <!-- Speech Patterns -->
+                    <div class="analytic-card">
+                        <div class="metric-header">
+                            <span class="metric-title">Speech Patterns</span>
+                        </div>
+                        <div class="metric-value">
+                            <div class="pattern-stats">
+                                <div class="pattern-stat">
+                                    <span class="pattern-label">Total Words</span>
+                                    <span class="pattern-number" id="word-count">0</span>
+                                </div>
+                                <div class="pattern-stat">
+                                    <span class="pattern-label">Avg Sentence</span>
+                                    <span class="pattern-number" id="avg-sentence">0</span>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="metric-insight" id="pattern-insight"></p>
+                    </div>
+
+                    <!-- Filler Words -->
+                    <div class="analytic-card">
+                        <div class="metric-header">
+                            <span class="metric-title">Filler Words Analysis</span>
+                        </div>
+                        <div class="metric-value">
+                            <div class="filler-stats">
+                                <div class="filler-stat">
+                                    <span class="filler-label">Count</span>
+                                    <span class="filler-number" id="filler-count">0</span>
+                                </div>
+                                <div class="filler-stat">
+                                    <span class="filler-label">Percentage</span>
+                                    <span class="filler-number" id="filler-percent">0</span>%
+                                </div>
+                            </div>
+                        </div>
+                        <p class="metric-insight" id="filler-insight"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-group-results">
+                <button class="btn-download" onclick="downloadReport()">Download Report</button>
+                <button class="btn-reset" onclick="resetForm()">Process Another File</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tab Switching
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                tabBtns.forEach(b => b.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+                
+                btn.classList.add('active');
+                document.getElementById(btn.dataset.tab + 'Tab').classList.add('active');
+            });
+        });
+
+        // ==================== FILE UPLOAD ====================
+        const uploadForm = document.getElementById('uploadForm');
+        const audioFile = document.getElementById('audioFile');
+        const selectedFileName = document.getElementById('selectedFileName');
+        const fileNameDisplay = document.getElementById('fileName');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const errorAlert = document.getElementById('errorAlert');
+        const resultsSection = document.getElementById('resultsSection');
+
+        // Show filename when file is selected
+        audioFile.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                fileNameDisplay.textContent = e.target.files[0].name;
+                selectedFileName.classList.remove('hidden');
+            } else {
+                selectedFileName.classList.add('hidden');
+            }
+        });
+
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const file = audioFile.files[0];
+            if (!file) {
+                showError('Please select an audio file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            loadingSpinner.classList.remove('loading-hidden');
+            errorAlert.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'An error occurred');
+                }
+
+                displayResults(data, file.name);
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                loadingSpinner.classList.add('loading-hidden');
+            }
+        });
+
+        // ==================== VOICE RECORDING ====================
+        let mediaRecorder;
+        let audioChunks = [];
+        let recordingStartTime;
+        let timerInterval;
+
+        const recordBtn = document.getElementById('recordBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const recordingStatus = document.getElementById('recordingStatus');
+        const recordingTime = document.getElementById('recordingTime');
+        const recordingError = document.getElementById('recordingError');
+        const recordingSpinner = document.getElementById('recordingSpinner');
+
+        recordBtn.addEventListener('click', startRecording);
+        stopBtn.addEventListener('click', stopRecording);
+
+        async function startRecording() {
+            try {
+                recordingError.classList.add('hidden');
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                
+                mediaRecorder.addEventListener('dataavailable', event => {
+                    audioChunks.push(event.data);
+                });
+
+                mediaRecorder.addEventListener('stop', async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    await submitRecording(audioBlob);
+                    
+                    // Stop all tracks
+                    stream.getTracks().forEach(track => track.stop());
+                });
+
+                mediaRecorder.start();
+                recordBtn.classList.add('hidden');
+                stopBtn.classList.remove('hidden');
+                recordingStatus.classList.remove('hidden');
+
+                // Start timer
+                recordingStartTime = Date.now();
+                timerInterval = setInterval(updateRecordingTime, 100);
+
+            } catch (error) {
+                showRecordingError('Microphone access denied. Please check permissions.');
+                console.error('Error accessing microphone:', error);
+            }
+        }
+
+        function stopRecording() {
+            mediaRecorder.stop();
+            recordBtn.classList.remove('hidden');
+            stopBtn.classList.add('hidden');
+            recordingStatus.classList.add('hidden');
+            clearInterval(timerInterval);
+
+            recordingSpinner.classList.remove('loading-hidden');
+        }
+
+        function updateRecordingTime() {
+            const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            recordingTime.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        async function submitRecording(audioBlob) {
+            try {
+                const formData = new FormData();
+                formData.append('file', audioBlob, 'recording.wav');
+
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'An error occurred');
+                }
+
+                displayResults(data, 'Voice Recording');
+
+            } catch (error) {
+                showRecordingError(error.message);
+            } finally {
+                recordingSpinner.classList.add('loading-hidden');
+            }
+        }
+
+        function displayResults(data, filename) {
+            document.getElementById('resultFileName').textContent = filename;
+            document.getElementById('transcriptionResult').textContent = data.transcription;
+            document.getElementById('summaryResult').textContent = data.summary;
+            
+            // Display statistics
+            if (data.statistics) {
+                const stats = data.statistics;
+                
+                // Confidence (based on emotional tone)
+                document.getElementById('confidence-score').textContent = stats.confidence_score;
+                document.getElementById('confidence-fill').style.width = stats.confidence_score + '%';
+                document.getElementById('confidence-fill').style.background = getColorForScore(stats.confidence_score);
+                
+                let confidenceText = '';
+                if (stats.emotional_tone === 'positive') {
+                    confidenceText = '✅ Positive tone shows strong confidence';
+                } else if (stats.emotional_tone === 'negative') {
+                    confidenceText = '⚠️ Negative tone may indicate low confidence';
+                } else {
+                    confidenceText = '📊 Neutral tone, moderate confidence level';
+                }
+                document.getElementById('confidence-insight').textContent = confidenceText;
+                
+                // Emotional Tone
+                const toneEmojis = {
+                    'positive': '😊',
+                    'neutral': '😐',
+                    'negative': '😔'
+                };
+                const emotionEmoji = toneEmojis[stats.emotional_tone] || '😐';
+                document.getElementById('emotion-label').textContent = emotionEmoji + ' ' + stats.emotional_label;
+                document.getElementById('emotion-intensity').textContent = stats.emotional_intensity;
+                document.getElementById('emotion-fill').style.width = stats.emotional_intensity + '%';
+                document.getElementById('emotion-fill').style.background = 
+                    stats.emotional_tone === 'positive' ? '#4caf50' :
+                    stats.emotional_tone === 'negative' ? '#ff4444' : '#ffc107';
+                document.getElementById('emotion-insight').textContent = 
+                    stats.emotional_tone === 'positive' ? 'Your tone conveys positivity and enthusiasm' :
+                    stats.emotional_tone === 'negative' ? 'Your tone seems negative or frustrated' :
+                    'Your tone is neutral and professional';
+                
+                // Vocabulary
+                document.getElementById('unique-words').textContent = stats.unique_words;
+                document.getElementById('vocab-diversity').textContent = stats.vocabulary_diversity;
+                document.getElementById('vocab-insight').textContent = 
+                    stats.vocabulary_diversity > 50 ? '✅ Excellent vocabulary diversity' :
+                    stats.vocabulary_diversity > 30 ? '👍 Good word variety' :
+                    '⚠️ Try using more diverse vocabulary';
+                
+                // Speech Patterns
+                document.getElementById('word-count').textContent = stats.word_count;
+                document.getElementById('avg-sentence').textContent = Math.round(stats.avg_sentence_length);
+                document.getElementById('pattern-insight').textContent = 
+                    stats.avg_sentence_length > 10 ? '✅ Well-structured sentences' :
+                    stats.avg_sentence_length > 5 ? '👍 Decent sentence structure' :
+                    '⚠️ Sentences are too short, try being more elaborate';
+                
+                // Filler Words
+                document.getElementById('filler-count').textContent = stats.filler_word_count;
+                document.getElementById('filler-percent').textContent = stats.filler_percentage;
+                document.getElementById('filler-insight').textContent = 
+                    stats.filler_percentage < 5 ? '✅ Very few filler words - excellent!' :
+                    stats.filler_percentage < 10 ? '👍 Low usage of filler words' :
+                    stats.filler_percentage < 20 ? '⚠️ Moderate filler word usage' :
+                    '⚠️ High filler word usage, work on it';
+            }
+            
+            resultsSection.classList.remove('hidden');
+            window.scrollTo(0, resultsSection.offsetTop - 100);
+        }
+
+        function getColorForScore(score) {
+            if (score >= 80) return '#4caf50'; // Green
+            if (score >= 60) return '#8bc34a'; // Light green
+            if (score >= 40) return '#ffc107'; // Yellow
+            return '#ff4444'; // Red
+        }
+
+        function showError(message) {
+            errorAlert.textContent = '❌ ' + message;
+            errorAlert.classList.remove('hidden');
+        }
+
+        function showRecordingError(message) {
+            recordingError.textContent = '❌ ' + message;
+            recordingError.classList.remove('hidden');
+            recordingSpinner.classList.add('loading-hidden');
+            recordBtn.classList.remove('hidden');
+            stopBtn.classList.add('hidden');
+            recordingStatus.classList.add('hidden');
+        }
+
+        function resetForm() {
+            uploadForm.reset();
+            resultsSection.classList.add('hidden');
+            errorAlert.classList.add('hidden');
+            selectedFileName.classList.add('hidden');
+            audioFile.value = '';
+        }
+
+        async function downloadReport() {
+            try {
+                const response = await fetch('/download-report');
+                
+                if (!response.ok) {
+                    const data = await response.json();
+                    showError(data.error || 'Failed to download report');
+                    return;
+                }
+                
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'report_' + new Date().getTime() + '.txt';
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            } catch (error) {
+                showError('Error downloading report: ' + error.message);
+            }
+        }
+
+        function readSummaryAloud() {
+            const summaryText = document.getElementById('summaryResult').textContent;
+            
+            if (!summaryText || summaryText.trim() === '') {
+                showError('No summary to read. Please analyze an audio file first.');
+                return;
+            }
+
+            const readAloudBtn = document.getElementById('readAloudBtn');
+
+            // If already speaking, stop it
+            if (window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+                readAloudBtn.classList.remove('reading');
+                return;
+            }
+
+            // Create utterance
+            const utterance = new SpeechSynthesisUtterance(summaryText);
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+            utterance.volume = 1.0;
+
+            // Update button state while speaking
+            utterance.onstart = () => {
+                readAloudBtn.classList.add('reading');
+            };
+
+            utterance.onend = () => {
+                readAloudBtn.classList.remove('reading');
+            };
+
+            utterance.onerror = (event) => {
+                // Don't show error for interrupted (when user stops), just silently handle it
+                if (event.error !== 'interrupted') {
+                    showError('Error reading summary: ' + event.error);
+                }
+                readAloudBtn.classList.remove('reading');
+            };
+
+            // Start speaking
+            window.speechSynthesis.speak(utterance);
+        }
+    </script>
+</body>
+</html>
